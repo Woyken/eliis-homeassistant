@@ -62,6 +62,10 @@ def _extract_challenge(payload: Any) -> tuple[bool, str | None]:
     """Return whether the payload is a 2FA challenge and its identifier."""
     if not isinstance(payload, dict):
         return False, None
+    if payload.get("type"):
+        # Observed mobile challenge: {"type": ..., "identifier": ..., "locked_out": ...}
+        identifier = payload.get("identifier")
+        return True, str(identifier) if identifier else None
     for key in _CHALLENGE_KEYS:
         value = payload.get(key)
         if not value:
@@ -282,6 +286,8 @@ class EliisClient:
         data = await self._async_request_json(
             "POST", "/api/auth/login-2fa", json_body=payload, allow_retry=False
         )
+        if isinstance(data, dict) and data.get("status") not in (None, "valid"):
+            raise EliisAuthError("Eliis rejected the two-factor code")
         required, _ = _extract_challenge(data)
         if required:
             raise EliisAuthError("Eliis rejected the two-factor code")
@@ -293,7 +299,7 @@ class EliisClient:
 
     async def async_get_init(self) -> Any:
         """Fetch the account discovery payload."""
-        platform = json.dumps(_platform_payload(self._app_version))
+        platform = json.dumps(_platform_payload(self._app_version, login="password"))
         return await self._async_request_json(
             "GET",
             "/api/common/init",
@@ -337,27 +343,33 @@ class EliisClient:
             params={"date": day},
         )
 
-    async def async_get_child_calendar(self, institution_id: str, child_id: str) -> Any:
-        """Fetch the child calendar payload."""
+    async def async_get_child_calendar(
+        self,
+        institution_id: str,
+        child_id: str,
+        start_date: str,
+        end_date: str,
+    ) -> Any:
+        """Fetch the child calendar for an inclusive source date range."""
         return await self._async_request_json(
             "GET",
             f"/api/kindergartens/{quote(institution_id, safe='')}"
             f"/children/{quote(child_id, safe='')}/calendar",
+            params={"start_date": start_date, "end_date": end_date},
         )
 
     async def async_get_guardian_feed(
         self,
         institution_id: str,
         child_id: str,
-        cursor: str | None = None,
+        day: str,
     ) -> Any:
-        """Fetch one guardian-feed page, passing an opaque cursor unchanged."""
-        params = {"date": cursor} if cursor is not None else None
+        """Fetch one guardian-feed page anchored at a source date."""
         return await self._async_request_json(
             "GET",
             f"/api/kindergartens/{quote(institution_id, safe='')}"
             f"/children/{quote(child_id, safe='')}/guardian-feed",
-            params=params,
+            params={"date": day},
         )
 
     async def async_get_status_log(

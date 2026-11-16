@@ -150,7 +150,7 @@ async def async_setup_entry(
     async_add_entities(entities)
 
 
-class UnseenNotificationsSensor(EliisEntity):
+class UnseenNotificationsSensor(EliisEntity, SensorEntity):
     """Current unseen notification count for the account."""
 
     _attr_translation_key = "unseen_notifications"
@@ -177,7 +177,7 @@ class UnseenNotificationsSensor(EliisEntity):
         return self.coordinator.data.notification_count
 
 
-class MenuSensor(EliisEntity):
+class MenuSensor(EliisEntity, SensorEntity):
     """Today's or tomorrow's menu for one institution."""
 
     _attr_icon = "mdi:silverware-fork-knife"
@@ -246,7 +246,7 @@ class MenuSensor(EliisEntity):
         return attributes
 
 
-class ChildStatusSensor(EliisEntity):
+class ChildStatusSensor(EliisEntity, SensorEntity):
     """Neutral child-calendar status for the current local date."""
 
     _attr_icon = "mdi:calendar-account-outline"
@@ -294,7 +294,7 @@ class ChildStatusSensor(EliisEntity):
         }
 
 
-class LatestDiaryDateSensor(EliisEntity):
+class LatestDiaryDateSensor(EliisEntity, SensorEntity):
     """Newest fetched guardian-feed date with a valid diary record."""
 
     _attr_device_class = SensorDeviceClass.DATE
@@ -326,7 +326,7 @@ class LatestDiaryDateSensor(EliisEntity):
         return data.latest_diary_date
 
 
-class DiaryCountSensor(EliisEntity):
+class DiaryCountSensor(EliisEntity, SensorEntity):
     """Number of valid diary records on the latest fetched date."""
 
     _attr_icon = "mdi:book-open-variant"
@@ -357,7 +357,7 @@ class DiaryCountSensor(EliisEntity):
         return data.diary_count
 
 
-class ModuleLastSyncSensor(EliisEntity):
+class ModuleLastSyncSensor(EliisEntity, SensorEntity):
     """Timestamp of the last successful module refresh."""
 
     _attr_device_class = SensorDeviceClass.TIMESTAMP
@@ -391,7 +391,7 @@ class ModuleLastSyncSensor(EliisEntity):
         return getattr(self.coordinator.data, "fetched_at", None)
 
 
-class OmittedEventsSensor(EliisEntity):
+class OmittedEventsSensor(EliisEntity, SensorEntity):
     """Number of events omitted because they cannot be represented."""
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC

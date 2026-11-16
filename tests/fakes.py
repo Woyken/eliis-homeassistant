@@ -116,7 +116,9 @@ class FakeEliisClient:
         self.menu_requests.append((institution_id, day))
         return _menu_payload(date.fromisoformat(day))
 
-    async def async_get_child_calendar(self, institution_id: str, child_id: str) -> Any:
+    async def async_get_child_calendar(
+        self, institution_id: str, child_id: str, start_date: str, end_date: str
+    ) -> Any:
         """Return the fixture child calendar."""
         return CHILD_CALENDAR_PAYLOAD
 
@@ -124,10 +126,10 @@ class FakeEliisClient:
         self,
         institution_id: str,
         child_id: str,
-        cursor: str | None = None,
+        day: str,
     ) -> Any:
         """Return the fixture guardian feed."""
-        self.feed_requests.append((institution_id, child_id, cursor))
+        self.feed_requests.append((institution_id, child_id, day))
         return FEED_PAYLOAD
 
     async def async_get_status_log(

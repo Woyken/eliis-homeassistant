@@ -76,15 +76,23 @@ class FakeSession:
         if path == "/api/auth/login":
             self.calls["login"] = kwargs.get("json")
             if kwargs["json"]["username"] == "challenge":
-                return FakeResponse(body={"login_identifier": "challenge-token"})
+                return FakeResponse(
+                    body={
+                        "type": "email",
+                        "identifier": "challenge-token",
+                        "locked_out": None,
+                    }
+                )
             return FakeResponse(
                 body={"ok": True},
                 headers={"Set-Cookie": "eliis_csrf=session-cookie"},
             )
         if path == "/api/auth/login-2fa":
             self.calls["login_2fa"] = kwargs.get("json")
+            if kwargs["json"]["code"] == "000000":
+                return FakeResponse(body={"status": "invalid", "locked_at": None})
             return FakeResponse(
-                body={"ok": True},
+                body={"status": "valid"},
                 headers={"Set-Cookie": "eliis_csrf=session-cookie"},
             )
         if path == "/api/common/init":
@@ -95,6 +103,9 @@ class FakeSession:
         if path == "/api/kindergartens/1001/events":
             self.calls["event_params"] = params
             return FakeResponse(body=EVENTS_PAYLOAD)
+        if path == "/api/kindergartens/1001/children/2002/calendar":
+            self.calls["calendar_params"] = params
+            return FakeResponse(body={"days": []})
         if path == "/api/kindergartens/1001/children/2002/guardian-feed":
             self.calls["feed_params"] = params
             return FakeResponse(body={"data": [], "next_date": None})
@@ -137,7 +148,7 @@ async def test_login_captures_cookie_and_sends_headers(api_session) -> None:
     assert api_session.calls["app_version"] == "2.69"
     platform = json.loads(api_session.calls["init_params"]["platform"])
     assert platform["platform"] == "Home Assistant"
-    assert "login" not in platform
+    assert platform["login"] == "password"
 
 
 @pytest.mark.asyncio
@@ -156,6 +167,18 @@ async def test_two_factor_challenge(api_session) -> None:
 
 
 @pytest.mark.asyncio
+async def test_two_factor_rejection(api_session) -> None:
+    """A non-valid 2FA status is rejected even with HTTP 200."""
+    client = make_client(api_session)
+
+    result = await client.async_login("challenge", "secret")
+    assert result.login_identifier == "challenge-token"
+
+    with pytest.raises(EliisAuthError):
+        await client.async_login_2fa("000000", result.login_identifier)
+
+
+@pytest.mark.asyncio
 async def test_error_categories(api_session) -> None:
     """Auth, permission and HTML errors stay distinguishable."""
     client = make_client(api_session)
@@ -170,13 +193,19 @@ async def test_error_categories(api_session) -> None:
 
 @pytest.mark.asyncio
 async def test_range_and_cursor_queries(api_session) -> None:
-    """Source date and opaque cursor parameters are passed unchanged."""
+    """Source date range and page date parameters are passed unchanged."""
     client = make_client(api_session)
 
     await client.async_get_institution_events("1001", "2026-11-01", "2026-11-30")
     assert api_session.calls["event_params"] == {
         "dateFrom": "2026-11-01",
         "dateTo": "2026-11-30",
+    }
+
+    await client.async_get_child_calendar("1001", "2002", "2026-11-16", "2026-11-16")
+    assert api_session.calls["calendar_params"] == {
+        "start_date": "2026-11-16",
+        "end_date": "2026-11-16",
     }
 
     await client.async_get_guardian_feed("1001", "2002", "cursor +/=")

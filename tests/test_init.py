@@ -39,6 +39,13 @@ async def test_setup_creates_account_and_child_entities(hass) -> None:
     assert "sensor.test_child_calendar_status_today" in entity_ids
     assert "sensor.test_child_diary_records_on_latest_returned_date" in entity_ids
 
+    notifications = hass.states.get("sensor.eliis_unseen_notifications")
+    assert notifications is not None
+    assert notifications.state == "3"
+    menu_today = hass.states.get("sensor.test_kindergarten_today_s_menu")
+    assert menu_today is not None
+    assert menu_today.state == "content_available"
+
     child_device = get_device(hass, entry, (DOMAIN, f"child:{opaque_id('2002')}"))
     institution_device = get_device(
         hass, entry, (DOMAIN, f"institution:{opaque_id('1001')}")
@@ -157,10 +164,12 @@ async def test_auth_failure_does_not_break_setup(hass) -> None:
         async def async_get_week_menu(self, institution_id, day):
             raise EliisAuthError("expired")
 
-        async def async_get_child_calendar(self, institution_id, child_id):
+        async def async_get_child_calendar(
+            self, institution_id, child_id, start_date, end_date
+        ):
             raise EliisAuthError("expired")
 
-        async def async_get_guardian_feed(self, institution_id, child_id, cursor=None):
+        async def async_get_guardian_feed(self, institution_id, child_id, day):
             raise EliisAuthError("expired")
 
     entry = make_entry()

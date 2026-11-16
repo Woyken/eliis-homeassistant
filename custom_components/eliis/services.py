@@ -314,8 +314,8 @@ async def async_get_feed_summary(call: ServiceCall) -> dict[str, Any]:
     assert child.institution_id is not None
     pages = int(call.data.get("pages", 1))
 
-    cursor: str | None = None
-    seen_cursors: set[str] = set()
+    cursor = dt_util.now().date().isoformat()
+    seen_cursors: set[str] = {cursor}
     grouped: dict[date, list[DiaryRecord]] = {}
     seen_ids: set[str] = set()
     oldest_fetch = None
@@ -370,9 +370,8 @@ async def async_get_feed_summary(call: ServiceCall) -> dict[str, Any]:
             break
 
         if page.next_date is None:
-            cursor = None
             break
-        if page.next_date == cursor or page.next_date in seen_cursors:
+        if page.next_date in seen_cursors:
             malformed = True
             break
         seen_cursors.add(page.next_date)

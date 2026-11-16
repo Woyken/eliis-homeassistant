@@ -257,10 +257,16 @@ class ChildCoordinator(BaseEliisCoordinator[ChildData]):
         """Fetch calendar status and, when enabled, the first feed page."""
         institution_id = self.child.institution_id
         assert institution_id is not None
-        requests = [self.client.async_get_child_calendar(institution_id, self.child.id)]
+        today = dt_util.now().date()
+        day = today.isoformat()
+        requests = [
+            self.client.async_get_child_calendar(
+                institution_id, self.child.id, day, day
+            )
+        ]
         if self.enable_feed:
             requests.append(
-                self.client.async_get_guardian_feed(institution_id, self.child.id)
+                self.client.async_get_guardian_feed(institution_id, self.child.id, day)
             )
         results = await asyncio.gather(*requests, return_exceptions=True)
         calendar_result = results[0]
@@ -280,7 +286,6 @@ class ChildCoordinator(BaseEliisCoordinator[ChildData]):
             raise UpdateFailed("Could not fetch Eliis child data")
 
         data = ChildData(fetched_at=utcnow())
-        today = dt_util.now().date()
 
         if not isinstance(calendar_result, BaseException):
             try:
